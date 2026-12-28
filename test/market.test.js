@@ -1,18 +1,38 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { calculate, mergePrices, closedThrough, updateSnapshot } from '../src/market.js'
+import { calculate, mergePrices, closedThrough, updateSnapshot, ratioStats, recentPoints, buyGap } from '../src/market.js'
 import { valuationStats, valuationHistory } from '../src/valuation.js'
 
-test('不满 250 日不判区；30%、70% 时间分位边界计入两端', () => {
-  for (const [position, zone] of [[75, 'growth'], [76, 'neutral'], [174, 'neutral'], [175, 'dividend']]) {
-    const values = Array.from({ length: 250 }, (_, i) => i + 1)
-    values.push(values.splice(position - 1, 1)[0])
-    const points = calculate(values.map((v, i) => [i, v, 100]))
-    assert.equal(points[248].rank, null)
-    assert.equal(points[248].zone, 'pending')
-    const last = points.at(-1)
-    assert.deepEqual([last.rank, last.zone, last.low, last.high], [position / 250, zone, 0.75, 1.75])
+test('按未舍入比值判区，0.36 和 0.70 含边界，首个交易日即可判区', () => {
+  const rows = [35000, 36000, 36001, 69999, 70000, 71000].map((v, i) => [i, v, 100000])
+  assert.deepEqual(calculate(rows).map(p => p.zone),
+    ['growth', 'growth', 'neutral', 'neutral', 'dividend', 'dividend'])
+})
+
+test('红利不变时，用未舍入的买点计算创业板所需跌幅和点数', () => {
+  const gap = buyGap({ growth: 2189.33, dividend: 5581.91 })
+  assert.equal(gap.target.toFixed(4), '2009.4876')
+  assert.equal(gap.points.toFixed(2), '179.84')
+  assert.equal((gap.drop * 100).toFixed(2), '8.21')
+  assert.ok(buyGap({ growth: 2009.49, dividend: 5581.91 }).points > 0)
+})
+
+test('触及或低于买点线时无需再跌，红利变动会改变对应点位', () => {
+  for (const growth of [1800, 1700]) {
+    assert.deepEqual(buyGap({ growth, dividend: 5000 }), { target: 1800, points: 0, drop: 0 })
   }
+  assert.equal(buyGap({ growth: 1800, dividend: 4500 }).points, 180)
+})
+
+test('用共同收盘价复算比值，前日比较跳过休市日', () => {
+  const points = calculate([['2026-12-23', 2227.33, 5593.15], ['2026-12-24', 2238.04, 5561.79],
+    ['2026-12-28', 2189.33, 5581.91]])
+  assert.equal(points[0].change, null)
+  assert.equal(points[0].ratio.toFixed(4), '0.3982')
+  assert.equal(points[1].ratio.toFixed(4), '0.4024')
+  assert.equal(points[1].change.toFixed(4), '0.0042')
+  assert.equal(points[2].change.toFixed(4), '-0.0102')
+  assert.equal(points[1].zone, 'neutral')
 })
 
 test('K 线按开收低高保存，缺失时不虚构蜡烛', () => {
@@ -40,11 +60,19 @@ test('估值仅对齐有效、已收盘且同时有 PE 和 PB 的日期', () => 
   assert.deepEqual(valuationHistory(pe, pb, '2026-12-24'), [['2026-12-24', 30, 3]])
 })
 
-test('并列值全部计入，新增日期不改变旧分位', () => {
-  const rows = Array.from({ length: 250 }, (_, i) => [i, i < 80 || i === 249 ? 10 : 30, 100])
-  const result = calculate(rows)
-  assert.equal(result.at(-1).rank, 81 / 250)
-  assert.deepEqual(calculate([...rows, [250, 99, 100]]).slice(0, -1), result)
+test('近十年统计含起始日和并列值，不以时间分位判区', () => {
+  const points = calculate([['2016-12-23', 1, 100], ['2016-12-24', 30, 100],
+    ['2019-12-20', 40, 100], ['2021-03-11', 90, 100], ['2026-12-24', 40, 100]])
+  const recent = recentPoints(points, 120)
+  assert.equal(recent.length, 4)
+  assert.deepEqual(ratioStats(recent), { min: 0.3, max: 0.9, mean: 0.5, rank: 0.75 })
+  assert.equal(points.at(-1).zone, 'neutral')
+})
+
+test('闰日往前十年取二月末，全部区间保留所有记录', () => {
+  const points = calculate([['2014-02-27', 1, 5], ['2014-02-28', 2, 5], ['2024-02-29', 3, 5]])
+  assert.deepEqual(recentPoints(points, 120), points.slice(1))
+  assert.deepEqual(recentPoints(points, 0), points)
 })
 
 test('以北京时间 15:00 为界，仅保留有效共同收盘日', () => {

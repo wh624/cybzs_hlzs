@@ -1,6 +1,6 @@
 <script setup>
 import { computed, onMounted, ref, shallowRef } from 'vue'
-import { calculate, updatePrices, LOW, HIGH } from './market.js'
+import { calculate, updatePrices, LOW, HIGH, zones, recentPoints, ratioStats, buyGap } from './market.js'
 import RatioChart from './RatioChart.vue'
 import ValuationPanel from './ValuationPanel.vue'
 
@@ -10,18 +10,15 @@ const points = shallowRef([])
 const samples = shallowRef([])
 const valuationError = ref(false)
 const latest = computed(() => points.value.at(-1))
+const gap = computed(() => latest.value && buyGap(latest.value))
+const previous = computed(() => points.value.at(-2))
+const decade = computed(() => ratioStats(recentPoints(points.value, 120)))
 const loading = ref(false)
 const warning = ref('')
 const indices = [
   { key: 'growth', name: '创业板指', code: '399006' },
   { key: 'dividend', name: '中证红利', code: '000922' }
 ]
-const zones = {
-  growth: ['低分位区', '关注分批定投创业板'],
-  neutral: ['中性区', '维持原定投计划'],
-  dividend: ['高分位区', '关注分批买入中证红利'],
-  pending: ['样本不足', '未满 250 个共同交易日，暂无信号']
-}
 const price = new Intl.NumberFormat('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 
 async function load() {
@@ -93,14 +90,16 @@ function trend(key) {
         <div id="reference" class="metric panel" :data-zone="latest.zone">
           <div class="metric-title">最新创红比 <span id="zone">{{ zones[latest.zone][0] }}</span></div>
           <strong id="ratio">{{ latest.ratio.toFixed(4) }}</strong>
-          <span id="signal">{{ zones[latest.zone][1] }}</span>
+          <span v-if="previous" id="change">
+            前收 {{ previous.ratio.toFixed(4) }}
+            <b>{{ latest.change > 0 ? '+' : '' }}{{ latest.change.toFixed(4) }}</b>
+          </span>
+          <span v-else>暂无前收</span>
         </div>
         <div class="metric panel">
-          <div class="metric-title">时间分位</div>
-          <strong id="rank">{{ latest.rank === null ? '—' : (latest.rank * 100).toFixed(2) + '%' }}</strong>
-          <div v-if="latest.rank !== null" id="gauge" :style="{
-            '--rank': latest.rank * 100 + '%', '--low': LOW * 100 + '%', '--high': HIGH * 100 + '%'
-          }"></div>
+          <div class="metric-title">近10年时间分位</div>
+          <strong id="rank">{{ (decade.rank * 100).toFixed(2) }}%</strong>
+          <div id="gauge" :style="{ '--rank': decade.rank * 100 + '%' }"></div>
         </div>
         <div v-for="index in indices" :key="index.key" class="metric panel">
           <div class="metric-title">
@@ -122,22 +121,35 @@ function trend(key) {
         </div>
       </section>
 
-      <RatioChart :points="points" />
+      <section class="buy-gap panel" aria-label="创业板买点测算">
+        <div>
+          <b>{{ LOW.toFixed(2) }} 买点线</b>
+          <span v-if="gap.points > 0">
+            创业板指还需下跌
+            <strong>{{ gap.drop < 0.0001 ? '不足 0.01%' : (gap.drop * 100).toFixed(2) + '%' }}</strong>
+            <span>（{{ gap.points < 0.01 ? '不足 0.01' : '约 ' + price.format(gap.points) }} 点）</span>
+          </span>
+          <strong v-else>已进入买点区，无需再跌</strong>
+        </div>
+        <small>若中证红利维持 {{ price.format(latest.dividend) }} 点，<span>买点线对应创业板指约 {{ price.format(gap.target) }} 点</span></small>
+      </section>
+
+      <RatioChart :points="points" :decade="decade" />
     </template>
 
-    <section class="guide panel" aria-label="定投区间参考">
+    <section class="guide panel" aria-label="风格轮动参考">
       <ul>
         <li class="low">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 6 7 7 4-4 7 8m-7 0h7v-7"/></svg>
-          <div><b>低分位区 · ≤ {{ LOW * 100 }}%</b>{{ zones.growth[1] }}</div>
+          <div><b>创业板买点 · 比值 ≤ {{ LOW.toFixed(2) }}</b>{{ zones.growth[1] }}</div>
         </li>
         <li class="neutral">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h16M4 16h16"/></svg>
-          <div><b>中性区 · {{ LOW * 100 }}% 至 {{ HIGH * 100 }}% 之间</b>{{ zones.neutral[1] }}</div>
+          <div><b>中枢区 · {{ LOW.toFixed(2) }} &lt; 比值 &lt; {{ HIGH.toFixed(2) }}</b>{{ zones.neutral[1] }}</div>
         </li>
         <li class="high">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 18 7-7 4 4 7-8m-7 0h7v7"/></svg>
-          <div><b>高分位区 · ≥ {{ HIGH * 100 }}%</b>{{ zones.dividend[1] }}</div>
+          <div><b>创业板卖点 · 比值 ≥ {{ HIGH.toFixed(2) }}</b>{{ zones.dividend[1] }}</div>
         </li>
       </ul>
     </section>
@@ -146,11 +158,12 @@ function trend(key) {
       <details>
         <summary>计算方法与参考线</summary>
         <p>创红比 = 创业板指收盘点位 ÷ 中证红利收盘点位。自 2010-06-01 起仅统计共同收盘日。</p>
-        <p>时间分位 = 截至当日创红比不高于当日比值的交易日数 ÷ 同期共同交易日总数。未满 250 个共同交易日不判区。</p>
-        <p>参考线为当时样本升序排列后第 ⌈样本数 × {{ LOW * 100 }}%⌉ 和第 ⌈样本数 × {{ HIGH * 100 }}%⌉ 个值。区间按未舍入的分位判断。</p>
+        <p>比值越低，创业板相对红利的价格越低，反之越高。按未舍入的比值和固定参考线 {{ LOW.toFixed(2) }}、{{ HIGH.toFixed(2) }} 判区，不使用 PE、PB 或时间分位。</p>
+        <p>买点对应点位 = 中证红利收盘点位 × {{ LOW.toFixed(2) }}。所需跌幅以创业板指当前收盘点位为基准，假设红利指数不变，不是行情预测。</p>
+        <p>近 10 年统计以最新共同收盘日为终点。时间分位是比值不高于最新值的交易日占比，均值为每日比值的算术平均。切换图表范围不改变这组统计。</p>
       </details>
       <span>数据来源：腾讯行情、新浪财经、中证指数 · 不含分红再投资</span>
-      <span>分位仅反映相对强弱，不代表估值或反转信号，不构成投资建议。</span>
+      <span>价格比值不代表绝对估值。仅供风格轮动参考，不构成投资建议。</span>
     </footer>
   </main>
 </template>

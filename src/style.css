@@ -103,8 +103,7 @@ time { color: var(--ink); font-weight: 600; }
   margin: auto 0 12px;
   height: 7px;
   border-radius: 6px;
-  background: linear-gradient(to right, #37c29e var(--low), white var(--low) calc(var(--low) + 3px),
-    #dce6f7 calc(var(--low) + 3px) calc(var(--high) - 3px), white calc(var(--high) - 3px) var(--high), #faa158 var(--high));
+  background: linear-gradient(to right, #739afa var(--rank), #dce6f7 var(--rank));
 }
 #gauge::before {
   content: "";
@@ -135,9 +134,26 @@ time { color: var(--ink); font-weight: 600; }
   font-size: 12px;
   white-space: nowrap;
 }
-#signal { margin: auto 0 4px; font-size: 14px; }
+#change { display: flex; flex-wrap: wrap; gap: 2px 10px; margin: auto 0 4px; }
+#change b { font-weight: 600; }
 #reference[data-zone="growth"] #zone { background: var(--mint); color: var(--low); }
 #reference[data-zone="dividend"] #zone { background: var(--peach); color: var(--high); }
+.buy-gap, .buy-gap > div {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+}
+.buy-gap {
+  justify-content: space-between;
+  padding: 14px 24px;
+  margin-bottom: 18px;
+  font-size: 15px;
+}
+.buy-gap b, .buy-gap strong { color: var(--low); }
+.buy-gap strong { font-size: 18px; }
+.buy-gap small { color: var(--muted); font-size: 14px; }
+.buy-gap small span, .buy-gap span span { white-space: nowrap; }
 .history { padding: 20px 26px 14px; }
 .toolbar, .chart-note, footer { justify-content: space-between; }
 .ranges { padding: 4px; background: #f1f4fa; border-radius: 11px; color: var(--muted); }
@@ -196,7 +212,7 @@ footer { padding: 0 4px; }
   .metric-title { gap: 4px; font-size: 13px; }
   .metric small { font-size: 11px; }
   #zone { padding: 2px 6px; }
-  #signal { font-size: 13px; }
+  #change { font-size: 13px; }
   header { gap: 12px; }
   .subtitle { padding-left: 12px; font-size: 14px; }
   li { padding-inline: 13px; gap: 10px; font-size: 13px; }
@@ -220,9 +236,12 @@ footer { padding: 0 4px; }
   .metric-title { min-height: 20px; }
   .metric strong { line-height: 1.25; font-size: 23px; }
   #ratio, #rank { font-size: 28px; }
-  #signal { margin-bottom: 0; font-size: 12px; }
+  #change { margin-bottom: 0; font-size: 12px; column-gap: 6px; }
   #gauge { margin-bottom: 6px; }
   .spark { height: 21px; }
+  .buy-gap { padding: 12px 14px; margin-bottom: 12px; font-size: 14px; }
+  .buy-gap b { flex-basis: 100%; font-size: 13px; }
+  .buy-gap small { font-size: 12px; }
   .history { padding: 16px 12px 12px; }
   h2 { font-size: 17px; }
   .ranges button { font-size: 13px; padding: 8px 10px; }

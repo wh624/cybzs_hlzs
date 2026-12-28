@@ -5,39 +5,36 @@ import { use, graphic } from 'echarts/core'
 import { LineChart } from 'echarts/charts'
 import { DataZoomComponent, GridComponent, MarkPointComponent, TooltipComponent } from 'echarts/components'
 import { SVGRenderer } from 'echarts/renderers'
-import { LOW, HIGH } from './market.js'
+import { LOW, HIGH, zones, recentPoints } from './market.js'
 
 use([LineChart, DataZoomComponent, GridComponent, MarkPointComponent, TooltipComponent, SVGRenderer])
 
-const props = defineProps({ points: { type: Array, required: true } })
-const chart = ref()
-const months = ref(3)
-const ranges = [[3, '近3月'], [12, '近1年'], [36, '近3年'], [60, '近5年'], [0, '全部']]
-const latest = computed(() => props.points.at(-1))
-const visible = computed(() => {
-  if (!months.value) return props.points
-  const startDate = new Date(latest.value.date)
-  startDate.setUTCMonth(startDate.getUTCMonth() - months.value)
-  const start = startDate.toISOString().slice(0, 10)
-  return props.points.filter(p => p.date >= start)
+const props = defineProps({
+  points: { type: Array, required: true },
+  decade: { type: Object, required: true }
 })
+const chart = ref()
+const months = ref(120)
+const ranges = [[3, '近3月'], [12, '近1年'], [36, '近3年'], [60, '近5年'], [120, '近10年'], [0, '全部']]
+const latest = computed(() => props.points.at(-1))
+const visible = computed(() => recentPoints(props.points, months.value))
 const ratio = n => n?.toFixed(4) ?? '—'
 
 function tooltip(p) {
   if (!p) return ''
-  const rank = p.rank === null ? '样本不足' : (p.rank * 100).toFixed(2) + '%'
   return [
-    p.date, `创红比         ${ratio(p.ratio)}`, `时间分位     ${rank}`,
-    `${LOW * 100}% 分位线  ${ratio(p.low)}`, `${HIGH * 100}% 分位线  ${ratio(p.high)}`,
+    p.date, `创红比  ${ratio(p.ratio)}  ·  ${zones[p.zone][0]}`,
+    `较前收  ${p.change > 0 ? '+' : ''}${ratio(p.change)}`,
     `创业板指收盘  ${p.growth.toFixed(2)}`, `中证红利收盘  ${p.dividend.toFixed(2)}`
   ].join('\n')
 }
 
 const option = computed(() => {
   const data = visible.value
-  const series = (key, color) => ({
-    type: 'line', data: data.map(p => p[key]), showSymbol: false, color,
-    lineStyle: key === 'ratio' ? { width: 2 } : { width: 1.5, type: 'dashed' }
+  const threshold = (value, color, origin, fill) => ({
+    type: 'line', data: Array(data.length).fill(value), showSymbol: false, color,
+    lineStyle: { width: 1.5, type: 'dashed' },
+    areaStyle: { origin, color: fill }
   })
   return {
     animation: false,
@@ -61,10 +58,11 @@ const option = computed(() => {
       splitLine: { lineStyle: { type: 'dashed', color: '#dce4ef' } }
     },
     series: [
-      { ...series('low', '#07806d'), areaStyle: { origin: 'start', color: '#d4f5e9' } },
-      { ...series('high', '#b55b15'), areaStyle: { origin: 'end', color: '#fff1df' } },
+      threshold(LOW, '#07806d', 'start', '#d4f5e9'),
+      threshold(HIGH, '#b55b15', 'end', '#fff1df'),
       {
-        ...series('ratio', '#245be4'), z: 5,
+        type: 'line', data: data.map(p => p.ratio), showSymbol: false,
+        color: '#245be4', lineStyle: { width: 2 }, z: 5,
         areaStyle: { color: new graphic.LinearGradient(0, 0, 0, 1, [
           { offset: 0, color: '#3167ef55' }, { offset: 1, color: '#3167ef00' }
         ]) },
@@ -72,7 +70,7 @@ const option = computed(() => {
           symbol: 'circle', symbolSize: 8, itemStyle: { borderColor: 'white', borderWidth: 2 },
           label: { color: '#152647', fontWeight: 600, formatter: p => ratio(p.value), textBorderColor: 'white', textBorderWidth: 3 },
           data: [
-            { type: 'max', label: { position: 'top', offset: [8, 0] } },
+            { type: 'max', label: { position: 'top', offset: [-6, 0] } },
             { type: 'min', label: { position: 'bottom', offset: [-8, 0] } },
             { coord: [data.length - 1, latest.value.ratio], symbolSize: 11, label: { show: false } }
           ]
@@ -106,22 +104,31 @@ function inspect(event) {
     </div>
     <div class="legend">
       <span>创红比</span>
-      <span class="low">{{ LOW * 100 }}% 分位线 <b>{{ ratio(latest.low) }}</b></span>
-      <span class="high">{{ HIGH * 100 }}% 分位线 <b>{{ ratio(latest.high) }}</b></span>
+      <span class="low">买点线 <b>{{ LOW.toFixed(2) }}</b></span>
+      <span class="high">卖点线 <b>{{ HIGH.toFixed(2) }}</b></span>
     </div>
     <div id="plot" tabindex="0" aria-label="创红比历史图，可使用左右方向键查看交易日详情" @keydown="inspect">
       <VChart :key="months" ref="chart" :option="option" autoresize />
     </div>
     <div class="chart-note">
       <span>{{ visible[0].date }} 至 {{ latest.date }} · {{ visible.length.toLocaleString('zh-CN') }} 个共同交易日</span>
-      <span>时间分位按截至当日的全部共同交易日计算</span>
+      <span class="decade">
+        近10年
+        <span>最低 <b>{{ ratio(decade.min) }}</b></span>
+        <span>均值 <b>{{ ratio(decade.mean) }}</b></span>
+        <span>最高 <b>{{ ratio(decade.max) }}</b></span>
+      </span>
     </div>
   </section>
 </template>
 
 <style scoped>
+.decade { display: flex; flex-wrap: wrap; gap: 4px 12px; }
+.decade b { color: var(--ink); font-weight: 600; }
 @media (max-width: 760px) {
   .toolbar { align-items: stretch; flex-direction: column; gap: 10px; }
-  .ranges button { padding: 7px 0; flex: 1; font-size: 12px; }
+  .ranges button { padding: 7px 0; flex: 1; font-size: 12px; white-space: nowrap; }
+  .ranges button:nth-last-child(2) { flex: 1.2; }
+  .decade { width: 100%; justify-content: space-between; gap: 4px; }
 }
 </style>

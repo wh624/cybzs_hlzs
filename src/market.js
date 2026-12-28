@@ -1,5 +1,18 @@
-export const LOW = 0.3
-export const HIGH = 0.7
+// 固定收盘比值，不是时间分位。
+export const LOW = 0.36
+export const HIGH = 0.70
+export const zones = {
+  growth: ['低位区', '分批增配创业板，减持红利'],
+  neutral: ['中枢区', '均衡持有，观察风格轮动'],
+  dividend: ['高位区', '减持创业板，增配红利']
+}
+
+// 假设中证红利不变；用未舍入的比值判断是否已经到线。
+export function buyGap({ growth, dividend }) {
+  const target = dividend * LOW
+  const points = growth / dividend <= LOW ? 0 : growth - target
+  return { target, points, drop: points / growth }
+}
 
 // ECharts K 线顺序为 [开盘, 收盘, 最低, 最高]，不以收盘价填补缺失值。
 function candle(close, extra) {
@@ -10,27 +23,41 @@ function candle(close, extra) {
   return [open, close, low, high]
 }
 
-// 只将当前及之前的比值放入有序样本，插在并列值之后。
 export function calculate(rows) {
-  const sorted = []
+  let previous = null
   return rows.map(([date, growth, dividend, growthExtra, dividendExtra]) => {
     const ratio = growth / dividend
-    let left = 0, right = sorted.length
-    while (left < right) {
-      const mid = Math.floor((left + right) / 2)
-      if (sorted[mid] <= ratio) left = mid + 1
-      else right = mid
-    }
-    sorted.splice(left, 0, ratio)
-    const n = sorted.length
-    const rank = n < 250 ? null : (left + 1) / n
-    const zone = rank === null ? 'pending' : rank <= LOW ? 'growth' : rank >= HIGH ? 'dividend' : 'neutral'
-    const percentile = q => n < 250 ? null : sorted[Math.ceil(n * q) - 1]
+    const zone = ratio <= LOW ? 'growth' : ratio >= HIGH ? 'dividend' : 'neutral'
+    const change = previous === null ? null : ratio - previous
+    previous = ratio
     return {
-      date, growth, dividend, ratio, rank, zone, low: percentile(LOW), high: percentile(HIGH),
+      date, growth, dividend, ratio, change, zone,
       growthBar: candle(growth, growthExtra), dividendBar: candle(dividend, dividendExtra)
     }
   })
+}
+
+export function recentPoints(points, months) {
+  if (!months || !points.length) return points
+  const start = new Date(points.at(-1).date)
+  const day = start.getUTCDate()
+  // 先定位到目标月最后一天，避免月末和闰日溢出到下个月。
+  start.setUTCMonth(start.getUTCMonth() - months + 1, 0)
+  start.setUTCDate(Math.min(day, start.getUTCDate()))
+  const cutoff = start.toISOString().slice(0, 10)
+  return points.filter(p => p.date >= cutoff)
+}
+
+export function ratioStats(points) {
+  if (!points.length) return null
+  const values = points.map(p => p.ratio)
+  const current = values.at(-1)
+  return {
+    min: Math.min(...values),
+    max: Math.max(...values),
+    mean: values.reduce((sum, value) => sum + value, 0) / values.length,
+    rank: values.filter(value => value <= current).length / values.length
+  }
 }
 
 // 北京时间 15:00 即 UTC 07:00；减去 7 小时得到最近可用的收盘日期上限。
