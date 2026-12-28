@@ -33,6 +33,30 @@ function validPoint(p) {
     positive(p.low) && positive(p.high) && p.low <= p.high;
 }
 
+function drawSparkline(svg) {
+  const key = svg.dataset.series;
+  const recent = points.slice(-60);
+  const values = recent.map(p => p[key]);
+  const min = Math.min(...values);
+  const spread = Math.max(...values) - min;
+  const label = `${key === "growth" ? "创业板指" : "中证红利"}近 ${recent.length} 个交易日走势`;
+  svg.setAttribute("aria-label", label);
+  svg.closest(".metric").querySelector(".period").textContent = `近${recent.length}日`;
+  const line = values.map((value, i) => {
+    const x = i * 200 / Math.max(1, values.length - 1);
+    const y = spread ? 29 - (value - min) / spread * 26 : 16;
+    return `${x.toFixed(2)},${y.toFixed(2)}`;
+  }).join("L");
+  svg.innerHTML = `<title>${label}</title>
+    <defs><linearGradient id="${key}Fill" x2="0" y2="1">
+      <stop stop-color="currentColor" stop-opacity=".2"/>
+      <stop offset="1" stop-color="currentColor" stop-opacity="0"/>
+    </linearGradient></defs>
+    <path fill="url(#${key}Fill)" d="M${line}V32H0Z"/>
+    <path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"
+      vector-effect="non-scaling-stroke" d="M${line}"/>`;
+}
+
 function showSummary(p) {
   byId("date").textContent = p.date;
   byId("growth").textContent = price.format(p.growth);
@@ -47,6 +71,7 @@ function showSummary(p) {
   const [zone, signal] = zones[p.zone];
   byId("zone").textContent = zone;
   byId("signal").textContent = signal;
+  document.querySelectorAll(".spark").forEach(drawSparkline);
 }
 
 function notify(kind, message) {
@@ -100,6 +125,7 @@ function showRange() {
     button.setAttribute("aria-pressed", Number(button.dataset.years) === years);
   }
   byId("interval").textContent = `${view[0].date} 至 ${end} · ${view.length.toLocaleString("zh-CN")} 个共同交易日`;
+  hideDetail();
   draw();
 }
 
@@ -111,8 +137,9 @@ function yAxis() {
     max = Math.max(max, p.ratio, p.high ?? 0);
   }
   const span = Math.max(max - min, max * 0.01, 0.0005);
-  const unit = 10 ** Math.floor(Math.log10(span / 5));
-  const step = [1, 2, 2.5, 5, 10].find(n => n * unit >= span / 5) * unit;
+  const target = span / 7;
+  const unit = 10 ** Math.floor(Math.log10(target));
+  const step = [1, 2, 2.5, 5, 10].find(n => n * unit >= target) * unit;
   const base = Math.max(0, Math.floor((min - span * 0.05) / step));
   const count = Math.ceil((max + span * 0.05) / step) - base;
   const digits = Math.max(2, -Math.floor(Math.log10(unit)) + (step === 2.5 * unit ? 1 : 0));
@@ -120,11 +147,10 @@ function yAxis() {
 }
 
 function draw() {
-  hideDetail();
   const width = plot.clientWidth;
   if (!view.length || !width) return;
   const axis = yAxis();
-  const top = 14;
+  const top = 18;
   const bottom = plot.clientHeight - 32;
   const left = 40 + (axis.digits - 2) * 7;
   const right = width - (width >= 500 ? 72 : 13);
@@ -133,7 +159,18 @@ function draw() {
   const y = v => bottom - (v - axis.min) * (bottom - top) / (axis.count * axis.step);
   scale = { top, bottom, left, right, x, y };
 
-  const bands = [];
+  const bands = [`<defs>
+    <linearGradient id="peach" x2="0" y2="1">
+      <stop stop-color="#fff9f1"/><stop offset="1" stop-color="#ffedd6"/>
+    </linearGradient>
+    <linearGradient id="mint" x2="0" y2="1">
+      <stop stop-color="#d4f5e9"/><stop offset="1" stop-color="#ecfaf5"/>
+    </linearGradient>
+    <linearGradient id="ratioFill" x2="0" y2="1">
+      <stop stop-color="#3167ef" stop-opacity=".23"/>
+      <stop offset="1" stop-color="#3167ef" stop-opacity="0"/>
+    </linearGradient>
+  </defs>`];
   const lines = [];
   const ticks = [];
   const path = (key, start) => {
@@ -158,26 +195,54 @@ function draw() {
     ticks.push(`<path class="grid" d="M${left},${row}H${right}"/>
       <text x="${left - 9}" y="${row + 4}" text-anchor="end">${value.toFixed(axis.digits)}</text>`);
   }
-  const labels = Math.min(view.length, Math.max(2, Math.floor((right - left) / 88) + 1));
-  const sameYear = view[0].date.slice(0, 4) === view[last].date.slice(0, 4);
-  for (let i = 0; i < labels; i++) {
-    const index = labels === 1 ? 0 : Math.round(i * last / (labels - 1));
-    const date = view[index].date;
-    const label = sameYear ? date.slice(5) : date.slice(0, 7);
+  // 以自然月对齐刻度，再定位到对应的实际交易日，避免按笔数等分造成年份跳动。
+  const month = date => Number(date.slice(0, 4)) * 12 + Number(date.slice(5, 7));
+  const startMonth = month(view[0].date);
+  const span = month(view[last].date) - startMonth;
+  const desired = span / Math.max(1, Math.floor((right - left) / 90));
+  const step = [1, 2, 3, 6, 12, 24, 36, 48, 60, 72, 96, 120].find(n => n >= desired) || span;
+  const dates = new Set([0, last]);
+  let nextMonth = startMonth + step;
+  for (let i = 1; i < last; i++) {
+    if (month(view[i].date) < nextMonth) continue;
+    if (x(i) - left >= 84 && right - x(i) >= 84) dates.add(i);
+    nextMonth += step;
+  }
+  for (const index of dates) {
+    const label = view[index].date.slice(0, span ? 7 : 10);
     const anchor = last && index === last ? "end" : last && index === 0 ? "start" : "middle";
     ticks.push(`<text x="${x(index)}" y="${bottom + 24}" text-anchor="${anchor}">${label}</text>`);
   }
 
   const latest = view[last].ratio;
   const row = y(latest);
-  lines.push(`<path class="curve" d="${path("ratio", 0)}"/>
-    <circle class="last dot" cx="${x(last)}" cy="${row}" r="4.5"/>`);
+  const curve = path("ratio", 0);
+  bands.push(`<path fill="url(#ratioFill)" d="${curve}V${bottom}H${x(0)}Z"/>`);
+  lines.push(`<path class="curve" d="${curve}"/>`);
+
+  // 仅标注当前显示范围内的真实极值，靠近边缘时将文字向图内收。
+  const extreme = (index, offset) => {
+    const px = x(index);
+    const py = y(view[index].ratio);
+    const tx = Math.max(left + 24, Math.min(right - 24, px));
+    lines.push(`<circle class="dot last" cx="${px}" cy="${py}" r="4"/>
+      <text class="extreme" x="${tx}" y="${py + offset}" text-anchor="middle">${ratioText(view[index].ratio)}</text>`);
+  };
+  const minIndex = view.reduce((best, p, i) => p.ratio < view[best].ratio ? i : best, 0);
+  const maxIndex = view.reduce((best, p, i) => p.ratio > view[best].ratio ? i : best, 0);
+  if (y(view[minIndex].ratio) - y(view[maxIndex].ratio) > 50) {
+    if (maxIndex !== last) extreme(maxIndex, -11);
+    if (minIndex !== last) extreme(minIndex, 18);
+  }
+  lines.push(`<circle class="last" cx="${x(last)}" cy="${row}" r="9" opacity=".16"/>
+    <circle class="last dot" cx="${x(last)}" cy="${row}" r="5"/>`);
   if (width >= 500) {
     lines.push(`<rect class="last" x="${right + 8}" y="${row - 11}" width="62" height="22" rx="5"/>
       <text class="badge" x="${right + 39}" y="${row + 4}" text-anchor="middle">${ratioText(latest)}</text>`);
   }
   // 仅将数值坐标、格式化数字和已校验的日期写入 SVG。
   chart.innerHTML = [...bands, ...ticks, ...lines].join("");
+  if (selected >= 0) showDetail(selected);
 }
 
 function hideDetail() {
@@ -186,7 +251,6 @@ function hideDetail() {
 }
 
 function showDetail(index) {
-  if (index === selected) return;
   selected = index;
   const p = view[index];
   byId("tipDate").textContent = p.date;
@@ -197,6 +261,7 @@ function showDetail(index) {
   byId("tipLow").textContent = ratioText(p.low);
   byId("tipHigh").textContent = ratioText(p.high);
   byId("tipZone").textContent = zones[p.zone][0];
+  byId("tipZone").className = { growth: "low", dividend: "high", neutral: "neutral" }[p.zone] || "";
 
   const x = scale.x(index);
   const y = scale.y(p.ratio);
@@ -214,7 +279,8 @@ function inspect(event) {
   if (!scale) return;
   const x = event.clientX - plot.getBoundingClientRect().left;
   const position = (x - scale.left) / (scale.right - scale.left);
-  showDetail(Math.round(Math.min(1, Math.max(0, position)) * (view.length - 1)));
+  const index = Math.round(Math.min(1, Math.max(0, position)) * (view.length - 1));
+  if (index !== selected) showDetail(index);
 }
 
 plot.addEventListener("pointerdown", inspect);

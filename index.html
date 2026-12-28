@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>创红比 · 创业板指 / 中证红利</title>
+  <link rel="icon" type="image/svg+xml" href="./mark.svg">
   <link rel="stylesheet" href="./style.css">
   <script src="./app.js" defer></script>
 </head>
@@ -11,15 +12,17 @@
   <main>
     <header>
       <h1>
-        <svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true">
-          <rect width="36" height="36" rx="10" fill="currentColor"/>
-          <path d="M7 24l7-10 7 6 8-10" fill="none" stroke="white" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
-          <path d="M8 29h20" stroke="white" stroke-opacity=".55" stroke-width="2" stroke-linecap="round"/>
-        </svg>
+        <img src="./mark.svg" alt="" width="40" height="40">
         创红比
       </h1>
       <span class="subtitle">创业板指 / 中证红利</span>
-      <span class="date"><span id="dateLabel">共同收盘日</span> <time id="date">—</time></span>
+      <span class="date">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+          <rect x="3" y="5" width="18" height="16" rx="3"/>
+          <path d="M7 3v4m10-4v4M3 10h18"/>
+        </svg>
+        <span id="dateLabel">共同收盘日</span> <time id="date">—</time>
+      </span>
       <button type="button" id="refresh" disabled>
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M20 10a8.3 8.3 0 1 0-1 7M20 4v6h-6"/>
@@ -35,27 +38,26 @@
     </div>
 
     <div id="dashboard" hidden>
-      <section class="summary panel" aria-label="最新共同收盘数据">
-        <div class="metric">
-          <span>创红比</span>
+      <section class="summary" aria-label="最新共同收盘数据">
+        <div class="metric panel" id="reference">
+          <div class="metric-title">最新创红比 <span id="zone"></span></div>
           <strong id="ratio"></strong>
+          <span id="signal"></span>
         </div>
-        <div class="metric">
-          <span>历史分位</span>
+        <div class="metric panel">
+          <div class="metric-title">历史分位</div>
           <strong id="rank"></strong>
           <div id="gauge" aria-hidden="true" hidden></div>
         </div>
-        <div class="metric">
-          <span>创业板指 <small>399006</small></span>
+        <div class="metric panel">
+          <div class="metric-title">创业板指 <small>399006</small><small class="period"></small></div>
           <strong id="growth"></strong>
+          <svg class="spark" data-series="growth" viewBox="0 0 200 32" preserveAspectRatio="none" role="img"></svg>
         </div>
-        <div class="metric">
-          <span>中证红利 <small>000922</small></span>
+        <div class="metric panel">
+          <div class="metric-title">中证红利 <small>000922</small><small class="period"></small></div>
           <strong id="dividend"></strong>
-        </div>
-        <div id="reference">
-          <span id="zone"></span>
-          <strong id="signal"></strong>
+          <svg class="spark" data-series="dividend" viewBox="0 0 200 32" preserveAspectRatio="none" role="img"></svg>
         </div>
       </section>
 
@@ -92,26 +94,34 @@
         </div>
         <div class="chart-note">
           <span id="interval"></span>
-          <span>切换时间范围不影响历史分位</span>
+          <span>分位始终按截至当日的全部历史计算</span>
         </div>
       </section>
     </div>
 
-    <section class="guide" aria-labelledby="guideTitle">
-      <h2 id="guideTitle">判区说明</h2>
+    <section class="guide panel" aria-label="定投区间参考">
       <ul>
-        <li><b class="low">分位 ≤ 20%</b>关注分批定投创业板</li>
-        <li><b>20% &lt; 分位 &lt; 80%</b>中性，维持原计划</li>
-        <li><b class="high">分位 ≥ 80%</b>关注分批买入中证红利</li>
+        <li class="low">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 6 7 7 4-4 7 8m-7 0h7v-7"/></svg>
+          <div><b>低分位区 · ≤ 20%</b>关注分批定投创业板</div>
+        </li>
+        <li class="neutral">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h16M4 16h16"/></svg>
+          <div><b>中性区 · 20% 至 80% 之间</b>维持原定投计划</div>
+        </li>
+        <li class="high">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 18 7-7 4 4 7-8m-7 0h7v7"/></svg>
+          <div><b>高分位区 · ≥ 80%</b>关注分批买入中证红利</div>
+        </li>
       </ul>
+    </section>
+    <footer>
       <details>
         <summary>计算方法与参考线</summary>
         <p>创红比 = 创业板指收盘点位 ÷ 中证红利收盘点位。自 2010-06-01 起仅统计两只指数均已收盘且有有效点位的共同交易日。</p>
         <p>历史分位 = 截至当日创红比不高于当日比值的交易日数 ÷ 截至当日的共同交易日数。不足 250 个共同交易日时，仅展示比值，不给出判区信号。</p>
         <p>两条参考线分别取截至当日比值升序排列后第 ⌈样本数 × 20%⌉ 和第 ⌈样本数 × 80%⌉ 个值。判区以未舍入的实际分位为准，不能仅凭曲线是否触线判断。</p>
       </details>
-    </section>
-    <footer>
       <span>数据来源：腾讯行情 · 价格指数不含分红再投资</span>
       <span>分位仅反映相对强弱，不代表估值或反转信号，不构成投资建议。</span>
     </footer>
