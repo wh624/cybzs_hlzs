@@ -1,0 +1,120 @@
+<!doctype html>
+<html data-snapshot="./snapshot.json" lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>创红比 · 创业板指 / 中证红利</title>
+  <link rel="stylesheet" href="./style.css">
+  <script src="./app.js" defer></script>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>
+        <svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true">
+          <rect width="36" height="36" rx="10" fill="currentColor"/>
+          <path d="M7 24l7-10 7 6 8-10" fill="none" stroke="white" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M8 29h20" stroke="white" stroke-opacity=".55" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+        创红比
+      </h1>
+      <span class="subtitle">创业板指 / 中证红利</span>
+      <span class="date"><span id="dateLabel">共同收盘日</span> <time id="date">—</time></span>
+      <button type="button" id="refresh" disabled>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M20 10a8.3 8.3 0 1 0-1 7M20 4v6h-6"/>
+        </svg>
+        <span id="refreshLabel">刷新</span>
+      </button>
+    </header>
+
+    <noscript>请启用 JavaScript 加载行情和图表。</noscript>
+    <div id="notice" role="status" hidden>
+      <span id="message"></span>
+      <button type="button" id="retry" hidden>重试</button>
+    </div>
+
+    <div id="dashboard" hidden>
+      <section class="summary panel" aria-label="最新共同收盘数据">
+        <div class="metric">
+          <span>创红比</span>
+          <strong id="ratio"></strong>
+        </div>
+        <div class="metric">
+          <span>历史分位</span>
+          <strong id="rank"></strong>
+          <div id="gauge" aria-hidden="true" hidden></div>
+        </div>
+        <div class="metric">
+          <span>创业板指 <small>399006</small></span>
+          <strong id="growth"></strong>
+        </div>
+        <div class="metric">
+          <span>中证红利 <small>000922</small></span>
+          <strong id="dividend"></strong>
+        </div>
+        <div id="reference">
+          <span id="zone"></span>
+          <strong id="signal"></strong>
+        </div>
+      </section>
+
+      <section class="panel history" aria-labelledby="chartTitle">
+        <div class="toolbar">
+          <h2 id="chartTitle">创红比走势</h2>
+          <div class="ranges" role="group" aria-label="显示范围">
+            <button type="button" data-years="1" aria-pressed="false">近1年</button>
+            <button type="button" data-years="3" aria-pressed="false">近3年</button>
+            <button type="button" data-years="5" aria-pressed="false">近5年</button>
+            <button type="button" data-years="0" aria-pressed="true">全部</button>
+          </div>
+        </div>
+        <div class="legend" aria-label="最新共同收盘日的比值和参考线">
+          <span>创红比</span>
+          <span class="low">20% 分位线 <b id="latestLow"></b></span>
+          <span class="high">80% 分位线 <b id="latestHigh"></b></span>
+        </div>
+        <div id="plot" tabindex="0" role="group" aria-label="创红比历史图，悬停、触摸或使用左右方向键查看交易日详情">
+          <svg id="chart" aria-hidden="true"></svg>
+          <div id="cursor" hidden></div>
+          <div id="tooltip" hidden aria-live="polite">
+            <strong id="tipDate"></strong>
+            <dl>
+              <dt>创红比</dt><dd id="tipRatio"></dd>
+              <dt>历史分位</dt><dd id="tipRank"></dd>
+              <dt>创业板指</dt><dd id="tipGrowth"></dd>
+              <dt>中证红利</dt><dd id="tipDividend"></dd>
+              <dt>20% 分位线</dt><dd id="tipLow"></dd>
+              <dt>80% 分位线</dt><dd id="tipHigh"></dd>
+            </dl>
+            <span id="tipZone"></span>
+          </div>
+        </div>
+        <div class="chart-note">
+          <span id="interval"></span>
+          <span>切换时间范围不影响历史分位</span>
+        </div>
+      </section>
+    </div>
+
+    <section class="guide" aria-labelledby="guideTitle">
+      <h2 id="guideTitle">判区说明</h2>
+      <ul>
+        <li><b class="low">分位 ≤ 20%</b>关注分批定投创业板</li>
+        <li><b>20% &lt; 分位 &lt; 80%</b>中性，维持原计划</li>
+        <li><b class="high">分位 ≥ 80%</b>关注分批买入中证红利</li>
+      </ul>
+      <details>
+        <summary>计算方法与参考线</summary>
+        <p>创红比 = 创业板指收盘点位 ÷ 中证红利收盘点位。自 2010-06-01 起仅统计两只指数均已收盘且有有效点位的共同交易日。</p>
+        <p>历史分位 = 截至当日创红比不高于当日比值的交易日数 ÷ 截至当日的共同交易日数。不足 250 个共同交易日时，仅展示比值，不给出判区信号。</p>
+        <p>两条参考线分别取截至当日比值升序排列后第 ⌈样本数 × 20%⌉ 和第 ⌈样本数 × 80%⌉ 个值。判区以未舍入的实际分位为准，不能仅凭曲线是否触线判断。</p>
+      </details>
+    </section>
+    <footer>
+      <span>数据来源：腾讯行情 · 价格指数不含分红再投资</span>
+      <span>分位仅反映相对强弱，不代表估值或反转信号，不构成投资建议。</span>
+    </footer>
+  </main>
+</body>
+</html>
