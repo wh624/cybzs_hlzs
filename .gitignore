@@ -1,0 +1,4 @@
+node_modules/
+dist/
+/public/history.json.tmp
+/.pages-site/

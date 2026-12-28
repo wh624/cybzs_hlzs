@@ -1,12 +1,15 @@
 # 创红比 · 创业板指 / 中证红利
 
-Windows 安装 Python 3.10 或更新版本后，双击 `start.bat`。无需安装其他依赖。也可以在项目目录运行：
+Vue 3 + Vite + ECharts，纯 JavaScript，无需后端。[在线查看](https://wh624.github.io/cybzs_hlzs/)
+
+使用 Node.js 22.12+，Windows 可双击 `start.bat`，或在项目目录运行：
 
 ```powershell
-python server.py --open
+npm ci
+npm run dev
 ```
 
-服务仅监听本机，默认地址为 http://127.0.0.1:8765/ 。端口被占用时可以加 `--port 8766`。保持终端运行，按 `Ctrl+C` 退出。不要直接双击 `web/index.html`，获取行情需要本地服务。
+打开终端输出的地址（默认 http://localhost:5173/）。`src/App.vue` 是看板，`src/RatioChart.vue` 是交互图表，`src/market.js` 处理日线和分位。
 
 ## 怎么看
 
@@ -25,17 +28,7 @@ python server.py --open
 ## 数据与排错
 
 - 来源：[腾讯行情](https://web.ifzq.gtimg.cn/appstock/app/fqkline/get?param=sz399006,day,2010-06-01,2011-12-31,640,qfq)。从 2010-06-01 起分段请求，实际起点由两条日线的交集决定。北京时间 15:00 前排除当日，收盘数据可能延迟，以页面标出的日期为准。
-- 首次使用需要联网。页面打开时请求数据，收盘日截止条件未变时复用 15 分钟内的缓存。手动刷新会跳过该时限，重新获取上次收盘日前 21 个自然日至今的数据。
-- 缓存文件为根目录 `history.json`，仅保存共同日期和两只指数的收盘价。行情失败时标注缓存日期；无可用数据时不展示信号。想重新获取全量历史，可停止服务，将缓存改名备份后重新启动。
-
-## 本地测试
-
-```powershell
-python -m unittest discover -v
-node --check web/app.js
-```
-
-Python 测试无需外网。Node.js 仅用于检查 JavaScript 语法，不是启动依赖。
-
-# cybzs_hlzs
-# cybzs_hlzs
+- `public/history.json` 仅存 `[日期, 创业板指, 中证红利]`。开发模式通过 Vite 代理尝试更新，失败时使用已有快照。静态版仅重载已发布的快照。
+- `npm run update`：更新本地快照，行情不可用时保留旧文件。
+- `npm test`：测试分位和行情合并规则。
+- `npm run build`：构建纯静态站点，发布 `dist/` 内的文件即可。`npm run preview` 可在本地预览构建结果。

@@ -1,0 +1,21 @@
+{
+  "name": "cybzs-hlzs",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "update": "node update.js",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "echarts": "^6.0.0",
+    "vue": "^3.5.0",
+    "vue-echarts": "^8.0.0"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-vue": "^6.0.0",
+    "vite": "^8.0.0"
+  }
+}
