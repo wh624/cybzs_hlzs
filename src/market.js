@@ -1,5 +1,5 @@
-export const LOW = 0.25
-export const HIGH = 0.75
+export const LOW = 0.2
+export const HIGH = 0.8
 
 // ECharts K 线顺序为 [开盘, 收盘, 最低, 最高]，不以收盘价填补缺失值。
 function candle(close, extra) {

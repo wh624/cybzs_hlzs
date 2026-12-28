@@ -3,15 +3,15 @@ import assert from 'node:assert/strict'
 import { calculate, mergePrices, closedThrough, updateSnapshot } from '../src/market.js'
 import { valuationStats, valuationHistory } from '../src/valuation.js'
 
-test('不满 250 日不判区；25%、75% 边界计入两端', () => {
-  for (const [position, zone] of [[63, 'growth'], [64, 'neutral'], [188, 'neutral'], [189, 'dividend']]) {
-    const values = Array.from({ length: 252 }, (_, i) => i + 1)
+test('不满 250 日不判区；20%、80% 边界计入两端', () => {
+  for (const [position, zone] of [[50, 'growth'], [51, 'neutral'], [199, 'neutral'], [200, 'dividend']]) {
+    const values = Array.from({ length: 250 }, (_, i) => i + 1)
     values.push(values.splice(position - 1, 1)[0])
     const points = calculate(values.map((v, i) => [i, v, 100]))
     assert.equal(points[248].rank, null)
     assert.equal(points[248].zone, 'pending')
     const last = points.at(-1)
-    assert.deepEqual([last.rank, last.zone, last.low, last.high], [position / 252, zone, 0.63, 1.89])
+    assert.deepEqual([last.rank, last.zone, last.low, last.high], [position / 250, zone, 0.5, 2])
   }
 })
 
