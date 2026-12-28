@@ -1,10 +1,10 @@
 import { readFile, rename, writeFile } from 'node:fs/promises'
-import { updatePrices } from './src/market.js'
+import { updateSnapshot } from './src/market.js'
 
 const file = 'public/history.json'
 try {
   const rows = JSON.parse(await readFile(file, 'utf8'))
-  const updated = await updatePrices(rows, 'https://web.ifzq.gtimg.cn')
+  const updated = await updateSnapshot(rows)
   await writeFile(`${file}.tmp`, JSON.stringify(updated))
   await rename(`${file}.tmp`, file)
   console.log(`共 ${updated.length} 个交易日，截至 ${updated.at(-1)[0]}`)

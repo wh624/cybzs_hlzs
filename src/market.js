@@ -42,15 +42,43 @@ export function mergePrices(rows, growth, dividend, cutoff) {
   return result
 }
 
+async function fetchJson(url) {
+  const response = await fetch(url, { signal: AbortSignal.timeout(10000) })
+  if (!response.ok) throw new Error(`行情接口返回 ${response.status}`)
+  return response.json()
+}
+
 export async function updatePrices(rows, origin = '') {
   const end = closedThrough()
   const start = rows.at(-20)?.[0] ?? rows[0][0]
   async function quotes(symbol) {
     const url = `${origin}/appstock/app/fqkline/get?param=${symbol},day,${start},${end},640,qfq`
-    const response = await fetch(url, { signal: AbortSignal.timeout(10000) })
-    if (!response.ok) throw new Error(`行情接口返回 ${response.status}`)
-    return (await response.json()).data[symbol].day
+    return (await fetchJson(url)).data[symbol].day
   }
   const [growth, dividend] = await Promise.all([quotes('sz399006'), quotes('sh000922')])
   return mergePrices(rows, growth, dividend, end)
+}
+
+// 仅供 Node 更新快照使用，浏览器不直接跨域请求备用行情。
+export async function updateSnapshot(rows) {
+  try {
+    return await updatePrices(rows, 'https://web.ifzq.gtimg.cn')
+  } catch (error) {
+    console.warn(`腾讯行情不可用（${error.message}），改用新浪财经和中证指数。`)
+  }
+
+  const last = rows.at(-1)[0]
+  const end = closedThrough()
+  const range = `startDate=${last.replaceAll('-', '')}&endDate=${end.replaceAll('-', '')}`
+  const [sina, csi] = await Promise.all([
+    fetchJson('https://money.finance.sina.com.cn/quotes_service/api/json_v2.php/CN_MarketData.getKLineData?symbol=sz399006&scale=240&ma=no&datalen=640'),
+    fetchJson(`https://www.csindex.com.cn/csindex-home/perf/index-perf?indexCode=000922&${range}`)
+  ])
+  const growth = sina.map(({ day, close }) => [day, null, Number(close).toFixed(2)])
+  const dividend = csi.data.filter(p => p.indexCode === '000922').map(p => [
+    p.tradeDate.replace(/^(\d{4})(\d{2})(\d{2})$/, '$1-$2-$3'), null, p.close
+  ])
+  // 不因不同来源的点位精度差异改写已发布的历史。
+  const merged = mergePrices(rows, growth, dividend, end)
+  return rows.concat(merged.filter(([day]) => day > last))
 }
