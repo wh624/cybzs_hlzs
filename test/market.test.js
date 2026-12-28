@@ -3,17 +3,15 @@ import assert from 'node:assert/strict'
 import { calculate, mergePrices, closedThrough, updateSnapshot } from '../src/market.js'
 import { valuationStats, valuationHistory } from '../src/valuation.js'
 
-test('按历史高低点计算空间分位，20%、80% 边界计入两端', () => {
-  const rows = Array.from({ length: 249 }, (_, i) => [i, i === 0 ? 20 : 70, 100])
-  for (const [value, zone] of [[30, 'growth'], [31, 'neutral'], [59, 'neutral'], [60, 'dividend']]) {
-    const points = calculate([...rows, [249, value, 100]])
-    assert.equal(points[248].space, null)
+test('不满 250 日不判区；30%、70% 时间分位边界计入两端', () => {
+  for (const [position, zone] of [[75, 'growth'], [76, 'neutral'], [174, 'neutral'], [175, 'dividend']]) {
+    const values = Array.from({ length: 250 }, (_, i) => i + 1)
+    values.push(values.splice(position - 1, 1)[0])
+    const points = calculate(values.map((v, i) => [i, v, 100]))
+    assert.equal(points[248].rank, null)
     assert.equal(points[248].zone, 'pending')
     const last = points.at(-1)
-    assert.ok(Math.abs(last.space - (value - 20) / 50) < 1e-12)
-    assert.ok(Math.abs(last.low - 0.3) < 1e-12)
-    assert.ok(Math.abs(last.high - 0.6) < 1e-12)
-    assert.equal(last.zone, zone)
+    assert.deepEqual([last.rank, last.zone, last.low, last.high], [position / 250, zone, 0.75, 1.75])
   }
 })
 
@@ -42,17 +40,11 @@ test('估值仅对齐有效、已收盘且同时有 PE 和 PB 的日期', () => 
   assert.deepEqual(valuationHistory(pe, pb, '2026-12-24'), [['2026-12-24', 30, 3]])
 })
 
-test('历史极差为零时不判区，创新高或新低只影响当日及以后', () => {
-  const rows = Array.from({ length: 250 }, (_, i) => [i, 30, 100])
-  const flat = calculate(rows).at(-1)
-  assert.deepEqual([flat.space, flat.low, flat.high, flat.zone], [null, null, null, 'pending'])
-  rows.push([250, 50, 100], [251, 40, 100])
+test('并列值全部计入，新增日期不改变旧分位', () => {
+  const rows = Array.from({ length: 250 }, (_, i) => [i, i < 80 || i === 249 ? 10 : 30, 100])
   const result = calculate(rows)
-  assert.equal(result[250].space, 1)
-  assert.ok(Math.abs(result[251].space - 0.5) < 1e-12)
-  const extended = calculate([...rows, [252, 10, 100]])
-  assert.equal(extended[252].space, 0)
-  assert.deepEqual(extended.slice(0, -1), result)
+  assert.equal(result.at(-1).rank, 81 / 250)
+  assert.deepEqual(calculate([...rows, [250, 99, 100]]).slice(0, -1), result)
 })
 
 test('以北京时间 15:00 为界，仅保留有效共同收盘日', () => {

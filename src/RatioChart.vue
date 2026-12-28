@@ -25,10 +25,10 @@ const ratio = n => n?.toFixed(4) ?? '—'
 
 function tooltip(p) {
   if (!p) return ''
-  const space = p.space === null ? '暂不判区' : (p.space * 100).toFixed(2) + '%'
+  const rank = p.rank === null ? '样本不足' : (p.rank * 100).toFixed(2) + '%'
   return [
-    p.date, `创红比         ${ratio(p.ratio)}`, `空间分位     ${space}`,
-    `${LOW * 100}% 空间线  ${ratio(p.low)}`, `${HIGH * 100}% 空间线  ${ratio(p.high)}`,
+    p.date, `创红比         ${ratio(p.ratio)}`, `时间分位     ${rank}`,
+    `${LOW * 100}% 分位线  ${ratio(p.low)}`, `${HIGH * 100}% 分位线  ${ratio(p.high)}`,
     `创业板指收盘  ${p.growth.toFixed(2)}`, `中证红利收盘  ${p.dividend.toFixed(2)}`
   ].join('\n')
 }
@@ -106,15 +106,15 @@ function inspect(event) {
     </div>
     <div class="legend">
       <span>创红比</span>
-      <span class="low">{{ LOW * 100 }}% 空间线 <b>{{ ratio(latest.low) }}</b></span>
-      <span class="high">{{ HIGH * 100 }}% 空间线 <b>{{ ratio(latest.high) }}</b></span>
+      <span class="low">{{ LOW * 100 }}% 分位线 <b>{{ ratio(latest.low) }}</b></span>
+      <span class="high">{{ HIGH * 100 }}% 分位线 <b>{{ ratio(latest.high) }}</b></span>
     </div>
     <div id="plot" tabindex="0" aria-label="创红比历史图，可使用左右方向键查看交易日详情" @keydown="inspect">
       <VChart :key="months" ref="chart" :option="option" autoresize />
     </div>
     <div class="chart-note">
       <span>{{ visible[0].date }} 至 {{ latest.date }} · {{ visible.length.toLocaleString('zh-CN') }} 个共同交易日</span>
-      <span>空间分位按截至当日的历史高低点计算</span>
+      <span>时间分位按截至当日的全部共同交易日计算</span>
     </div>
   </section>
 </template>

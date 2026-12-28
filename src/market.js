@@ -1,5 +1,5 @@
-export const LOW = 0.2
-export const HIGH = 0.8
+export const LOW = 0.3
+export const HIGH = 0.7
 
 // ECharts K 线顺序为 [开盘, 收盘, 最低, 最高]，不以收盘价填补缺失值。
 function candle(close, extra) {
@@ -10,21 +10,24 @@ function candle(close, extra) {
   return [open, close, low, high]
 }
 
-// 逐日更新历史高低点，后来的极值不改变过去的空间位置。
+// 只将当前及之前的比值放入有序样本，插在并列值之后。
 export function calculate(rows) {
-  let min = Infinity, max = -Infinity
-  return rows.map(([date, growth, dividend, growthExtra, dividendExtra], i) => {
+  const sorted = []
+  return rows.map(([date, growth, dividend, growthExtra, dividendExtra]) => {
     const ratio = growth / dividend
-    min = Math.min(min, ratio)
-    max = Math.max(max, ratio)
-    const span = max - min
-    const ready = i + 1 >= 250 && span > 0
-    const space = ready ? (ratio - min) / span : null
-    const low = ready ? min + span * LOW : null
-    const high = ready ? min + span * HIGH : null
-    const zone = !ready ? 'pending' : ratio <= low ? 'growth' : ratio >= high ? 'dividend' : 'neutral'
+    let left = 0, right = sorted.length
+    while (left < right) {
+      const mid = Math.floor((left + right) / 2)
+      if (sorted[mid] <= ratio) left = mid + 1
+      else right = mid
+    }
+    sorted.splice(left, 0, ratio)
+    const n = sorted.length
+    const rank = n < 250 ? null : (left + 1) / n
+    const zone = rank === null ? 'pending' : rank <= LOW ? 'growth' : rank >= HIGH ? 'dividend' : 'neutral'
+    const percentile = q => n < 250 ? null : sorted[Math.ceil(n * q) - 1]
     return {
-      date, growth, dividend, ratio, space, zone, low, high,
+      date, growth, dividend, ratio, rank, zone, low: percentile(LOW), high: percentile(HIGH),
       growthBar: candle(growth, growthExtra), dividendBar: candle(dividend, dividendExtra)
     }
   })
