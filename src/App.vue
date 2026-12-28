@@ -20,7 +20,7 @@ const zones = {
   growth: ['低分位区', '关注分批定投创业板'],
   neutral: ['中性区', '维持原定投计划'],
   dividend: ['高分位区', '关注分批买入中证红利'],
-  pending: ['样本不足', '未满 250 个共同交易日，暂无信号']
+  pending: ['暂不判区', '未满 250 日或历史高低点相同']
 }
 const price = new Intl.NumberFormat('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 
@@ -96,10 +96,10 @@ function trend(key) {
           <span id="signal">{{ zones[latest.zone][1] }}</span>
         </div>
         <div class="metric panel">
-          <div class="metric-title">历史分位</div>
-          <strong id="rank">{{ latest.rank === null ? '—' : (latest.rank * 100).toFixed(2) + '%' }}</strong>
-          <div v-if="latest.rank !== null" id="gauge" :style="{
-            '--rank': latest.rank * 100 + '%', '--low': LOW * 100 + '%', '--high': HIGH * 100 + '%'
+          <div class="metric-title">空间分位</div>
+          <strong id="rank">{{ latest.space === null ? '—' : (latest.space * 100).toFixed(2) + '%' }}</strong>
+          <div v-if="latest.space !== null" id="gauge" :style="{
+            '--rank': latest.space * 100 + '%', '--low': LOW * 100 + '%', '--high': HIGH * 100 + '%'
           }"></div>
         </div>
         <div v-for="index in indices" :key="index.key" class="metric panel">
@@ -146,8 +146,8 @@ function trend(key) {
       <details>
         <summary>计算方法与参考线</summary>
         <p>创红比 = 创业板指收盘点位 ÷ 中证红利收盘点位。自 2010-06-01 起仅统计共同收盘日。</p>
-        <p>历史分位为截至当日比值不高于当日比值的样本占比。未满 250 个交易日不判区。</p>
-        <p>参考线为当时样本升序排列后第 ⌈样本数 × {{ LOW * 100 }}%⌉ 和第 ⌈样本数 × {{ HIGH * 100 }}%⌉ 个值。区间按未舍入的分位判断。</p>
+        <p>空间分位 =（当日创红比 − 历史最低值）÷（历史最高值 − 历史最低值）。每个交易日只使用截至当日的数据。</p>
+        <p>两条参考线从历史最低值向上取高低差的 {{ LOW * 100 }}% 和 {{ HIGH * 100 }}%。未满 250 个共同交易日或高低点相同时不判区。</p>
       </details>
       <span>数据来源：腾讯行情、新浪财经、中证指数 · 不含分红再投资</span>
       <span>分位仅反映相对强弱，不代表估值或反转信号，不构成投资建议。</span>
