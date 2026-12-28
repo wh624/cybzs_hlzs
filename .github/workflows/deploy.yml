@@ -41,11 +41,11 @@ jobs:
       - id: save
         name: 只保存变更的行情快照
         run: |
-          if ! git diff --quiet -- public/history.json; then
+          if ! git diff --quiet -- public/history.json public/valuation.json; then
             git config user.name 'github-actions[bot]'
             git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-            git add -- public/history.json
-            git commit -m 'chore: 更新创红比收盘数据'
+            git add -- public/history.json public/valuation.json
+            git commit -m 'chore: 更新创红比日线与创业板估值'
             git push origin HEAD:main
           elif [[ "$GITHUB_EVENT_NAME" == "schedule" ]]; then
             echo '没有新的共同收盘数据，跳过本次发布。'

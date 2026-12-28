@@ -1,17 +1,43 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { calculate, mergePrices, closedThrough, updateSnapshot } from '../src/market.js'
+import { valuationStats, valuationHistory } from '../src/valuation.js'
 
-test('不满 250 日不判区；20%、80% 边界计入两端', () => {
-  for (const [position, zone] of [[50, 'growth'], [51, 'neutral'], [199, 'neutral'], [200, 'dividend']]) {
-    const values = Array.from({ length: 250 }, (_, i) => i + 1)
+test('不满 250 日不判区；25%、75% 边界计入两端', () => {
+  for (const [position, zone] of [[63, 'growth'], [64, 'neutral'], [188, 'neutral'], [189, 'dividend']]) {
+    const values = Array.from({ length: 252 }, (_, i) => i + 1)
     values.push(values.splice(position - 1, 1)[0])
     const points = calculate(values.map((v, i) => [i, v, 100]))
     assert.equal(points[248].rank, null)
     assert.equal(points[248].zone, 'pending')
     const last = points.at(-1)
-    assert.deepEqual([last.rank, last.zone, last.low, last.high], [position / 250, zone, 0.5, 2])
+    assert.deepEqual([last.rank, last.zone, last.low, last.high], [position / 252, zone, 0.63, 1.89])
   }
+})
+
+test('K 线按开收低高保存，缺失时不虚构蜡烛', () => {
+  const previous = [['2026-12-23', 100, 200]]
+  const rows = mergePrices(previous, [['2026-12-24', 101, 108, 110, 99]],
+    [['2026-12-24', 200, 190, 201, 188]], '2026-12-24')
+  const [old, recent] = calculate(rows)
+  assert.equal(old.growthBar, null)
+  assert.deepEqual(recent.growthBar, [101, 108, 99, 110])
+  assert.deepEqual(recent.dividendBar, [200, 190, 188, 201])
+  assert.equal(recent.ratio, 108 / 190)
+})
+
+test('估值空间用极差，时间分位包含相等样本，极差为零时不显示空间', () => {
+  const stats = valuationStats([10, 20, 50, 20])
+  assert.equal(stats.space, 0.25)
+  assert.equal(stats.rank, 0.75)
+  assert.equal(valuationStats([3, 3]).space, null)
+})
+
+test('估值仅对齐有效、已收盘且同时有 PE 和 PB 的日期', () => {
+  const quote = (day, data) => ({ ts: Date.parse(`2026-12-${day}T00:00:00+08:00`), ...data })
+  const pe = [quote(22, { pe: 1 }), quote(23, { pe: 0 }), quote(24, { pe: 30 }), quote(25, { pe: 31 })]
+  const pb = [quote(23, { pb: 2 }), quote(24, { pb: 3 }), quote(25, { pb: 4 })]
+  assert.deepEqual(valuationHistory(pe, pb, '2026-12-24'), [['2026-12-24', 30, 3]])
 })
 
 test('并列值全部计入，新增日期不改变旧分位', () => {

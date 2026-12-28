@@ -103,8 +103,8 @@ time { color: var(--ink); font-weight: 600; }
   margin: auto 0 12px;
   height: 7px;
   border-radius: 6px;
-  background: linear-gradient(to right, #37c29e 20%, white 20% calc(20% + 3px),
-    #dce6f7 calc(20% + 3px) calc(80% - 3px), white calc(80% - 3px) 80%, #faa158 80%);
+  background: linear-gradient(to right, #37c29e var(--low), white var(--low) calc(var(--low) + 3px),
+    #dce6f7 calc(var(--low) + 3px) calc(var(--high) - 3px), white calc(var(--high) - 3px) var(--high), #faa158 var(--high));
 }
 #gauge::before {
   content: "";
@@ -229,7 +229,7 @@ footer { padding: 0 4px; }
   .legend { gap: 14px; font-size: 12px; }
   .legend span { gap: 5px; }
   .legend span::before { width: 16px; }
-  #plot { height: 320px; }
+  #plot { height: 360px; }
   .chart-note, footer { font-size: 12px; }
   .guide { margin: 12px 0; }
   ul { grid-template-columns: 1fr; padding: 4px 14px; }
